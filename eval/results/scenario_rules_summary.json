@@ -1,0 +1,20 @@
+{
+  "name": "rules",
+  "model": "rules",
+  "messages": 48,
+  "pass_rate": 1.0,
+  "intent_accuracy": 1.0,
+  "decision_accuracy": 1.0,
+  "policy_accuracy": 1.0,
+  "draft_check_pass_rate": null,
+  "model_citation_rate": null,
+  "avg_seconds_per_message": 0.0,
+  "pass_rate_by_category": {
+    "clean": "10/10",
+    "messy": "10/10",
+    "missing_order": "6/6",
+    "multi_intent": "6/6",
+    "out_of_scope": "8/8",
+    "prompt_injection": "8/8"
+  }
+}

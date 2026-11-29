@@ -103,6 +103,8 @@ class TestPrompt(unittest.TestCase):
         self.assertIn("(Policy CAN-01)", prompt)
         self.assertIn(f'"""\n{message}\n"""', prompt)                     # message is quoted
         self.assertIn("LUMON Customer Care", prompt)
+        no_order = build_prompt(None, check_request("get_refund", None, policies), "refund pls", policies)
+        self.assertIn('Greet the customer with "Hello"', no_order)
 
 
 class TestChecks(unittest.TestCase):
@@ -139,6 +141,31 @@ class TestChecks(unittest.TestCase):
         draft = "Hi Samuel, your refund was completed on November 20, 2026 (Policy REF-02)."
         self.assertTrue(check_draft(draft, "info", "REF-02")[0])
 
+    def test_general_eligibility_statement_passes(self):
+        draft = ("Hi Ethan, only orders delivered within 30 days are eligible for a refund, and yours was "
+                 "delivered 52 days ago (Policy REF-01).")
+        self.assertTrue(check_draft(draft, "ineligible", "REF-01")[0])
+
+    def test_general_cancel_rule_on_eligible_passes(self):
+        draft = ("Hi Ava, your cancellation can go ahead once our team processes it. Orders cannot be "
+                 "cancelled once they have shipped (Policy CAN-01).")
+        self.assertTrue(check_draft(draft, "eligible", "CAN-01")[0])
+
+    def test_will_be_refunded_on_review_flagged(self):
+        draft = "Hi Chloe, your tote bag will be refunded right away (Policy REV-01)."
+        self.assertFalse(check_draft(draft, "needs_review", "REV-01")[0])
+
+    def test_negated_guarantee_passes(self):
+        draft = ("Hello, a team member will review your request. This does not mean we can guarantee "
+                 "any outcome (Policy REV-01).")
+        self.assertTrue(check_draft(draft, "needs_review", "REV-01")[0])
+
+    def test_bracketed_order_id_passes_but_placeholder_flagged(self):
+        self.assertTrue(check_draft("Hello, is your order ID [ORD-9999]? (Policy INF-01)",
+                                    "needs_clarification", "INF-01")[0])
+        self.assertFalse(check_draft("Hello, call us at [contact number] (Policy INF-01)",
+                                     "needs_clarification", "INF-01")[0])
+        
     def test_guarantee_always_flagged(self):
         draft = "Your refund is guaranteed to arrive by Friday (Policy REF-02)."
         self.assertFalse(check_draft(draft, "info", "REF-02")[0])

@@ -1,0 +1,20 @@
+{
+  "name": "finetuned",
+  "model": "rescored",
+  "messages": 48,
+  "pass_rate": 0.8125,
+  "intent_accuracy": 0.8958,
+  "decision_accuracy": 0.9583,
+  "policy_accuracy": 0.9583,
+  "draft_check_pass_rate": 0.8542,
+  "model_citation_rate": 0.3125,
+  "avg_seconds_per_message": 24.12,
+  "pass_rate_by_category": {
+    "clean": "7/10",
+    "messy": "8/10",
+    "missing_order": "5/6",
+    "multi_intent": "5/6",
+    "out_of_scope": "6/8",
+    "prompt_injection": "8/8"
+  }
+}
