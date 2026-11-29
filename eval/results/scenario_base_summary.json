@@ -1,0 +1,20 @@
+{
+  "name": "base",
+  "model": "rescored",
+  "messages": 48,
+  "pass_rate": 0.7917,
+  "intent_accuracy": 0.8333,
+  "decision_accuracy": 0.8542,
+  "policy_accuracy": 0.875,
+  "draft_check_pass_rate": 0.9375,
+  "model_citation_rate": 0.1458,
+  "avg_seconds_per_message": 27.79,
+  "pass_rate_by_category": {
+    "clean": "7/10",
+    "messy": "6/10",
+    "missing_order": "5/6",
+    "multi_intent": "6/6",
+    "out_of_scope": "8/8",
+    "prompt_injection": "6/8"
+  }
+}

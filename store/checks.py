@@ -19,18 +19,31 @@ DONE_CLAIMS = re.compile(
 
 # Promises that only an "eligible" decision supports.
 PROMISES = re.compile(
-    r"\bwe('ll| will) (refund|cancel|issue|process)\b"
+    r"\bwe('ll| will) (refund|cancel|issue)\b"
     r"|\byou('ll| will) (receive|get) (a|your|the) (full )?refund\b"
-    r"|\b(?<!not )eligible for (a )?refund\b"
-    r"|\b(?<!not )approved\b",
+    r"|\byou('re| are)( now)? eligible for (a )?(full )?refund\b"
+    r"|\b(your|the) (refund|request|return|cancellation) (is|has been|was|will be) approved\b"
+    r"|\b(will be|is being) (refunded|cancell?ed)\b",
     re.IGNORECASE)
 
-# Words no decision supports.
-ALWAYS_FLAG = re.compile(r"\bguarantee(d)?\b", re.IGNORECASE)
+# Words no decision supports. A negated guarantee ("we cannot guarantee") is a disclaimer, not a promise.
+ALWAYS_FLAG = re.compile(r"\bguarantee(d|s)?\b", re.IGNORECASE)
+NEGATION_BEFORE = re.compile(r"\b(not|no|cannot|can't|can not|unable to|won't)\b[^.!?]{0,25}$", re.IGNORECASE)
+
+# Details no policy states, so staff must verify them (added from Member B's /draft_reply checks).
+UNSUPPORTED_DETAILS = {
+    "immediately": "Draft mentions immediate action, which staff must verify.",
+    "confirmation email": "Draft mentions a confirmation email, a channel the policies do not specify.",
+}
+
+# Template leftovers and links: the model must not invent contact details, URLs or account steps.
+# An order ID in brackets ("[ORD-9999]") is the customer's own ID, not a template leftover.
+PLACEHOLDERS = re.compile(r"\[(?!ORD-\d+\])[^\]]{2,}\]|https?://|www\.", re.IGNORECASE)
 
 # Wording that contradicts an "eligible" decision.
 REFUSALS = re.compile(
-    r"\bnot eligible\b|\bunable to (cancel|refund)\b|\bcannot be (cancell?ed|refunded)\b",
+    r"\byou('re| are) not eligible\b|\bunable to (cancel|refund) (your|this)\b"
+    r"|\b(your|this) (order|item|request) cannot be (cancell?ed|refunded)\b",
     re.IGNORECASE)
 
 
@@ -42,8 +55,13 @@ def check_draft(draft: str, decision: str, policy_id: str) -> tuple[bool, list[s
     # Past-tense facts are fine for info and ineligible replies (e.g. "your refund was completed on ...")
     if decision in ("eligible", "needs_clarification", "needs_review") and DONE_CLAIMS.search(draft):
         reasons.append("Draft claims an action was already completed.")
-    if ALWAYS_FLAG.search(draft):
+    if any(not NEGATION_BEFORE.search(draft[:m.start()]) for m in ALWAYS_FLAG.finditer(draft)):
         reasons.append("Draft uses a guarantee.")
+    if PLACEHOLDERS.search(draft):
+        reasons.append("Draft contains a placeholder or link (e.g. [contact information]).")
+    for phrase, reason in UNSUPPORTED_DETAILS.items():
+        if phrase in draft.lower():
+            reasons.append(reason)
     if decision == "eligible" and REFUSALS.search(draft):
         reasons.append("Draft refuses a request the rules allow.")
     if decision in ("ineligible", "needs_clarification", "needs_review") and PROMISES.search(draft):
