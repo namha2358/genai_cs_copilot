@@ -4,9 +4,8 @@ from pydantic import BaseModel, Field, field_validator
 from app.intent_prompt import APP_LABELS
 
 from app.database import get_order, list_orders, save_draft, get_draft
-from store.rules import check_request, load_policies
-from store.prompt import build_prompt
-from store.checks import check_draft
+from store.pipeline import run_pipeline
+from store.rules import load_policies
 
 router = APIRouter(tags=["Customer Support"])
 
@@ -143,78 +142,36 @@ def draft_reply(payload: DraftRequest, request: Request):
             detail="Intent model is not loaded.",
         )
 
-    # Identify the request using Member A's model.
-    intent = model.classify(payload.message)
-    if intent not in APP_LABELS:
-        intent = "unknown"
-
-    # Missing orders are passed to the rules as None.
+    # Missing orders are passed to the shared pipeline as None.
     order = get_order(payload.order_id) if payload.order_id else None
     order_for_prompt = public_order(order) if order is not None else None
 
-    # Use the same policy snapshot for the decision and drafting prompt.
-    policies = load_policies()
-    result = check_request(intent, order, policies=policies)
-    prompt = build_prompt(
-        order_for_prompt,
-        result,
+    # Keep the endpoint and scenario tests on the same shared pipeline.
+    result = run_pipeline(
         payload.message,
-        policies=policies,
+        order_for_prompt,
+        model,
+        policies=load_policies(),
     )
-
-    # The model explains the rule decision; it does not authorize actions.
-    draft = model.generate(prompt, max_length=250).strip()
-
-    passed, reasons = check_draft(
-        draft,
-        result.decision,
-        result.policy_id,
-    )
-
-    if not draft:
-        passed = False
-        reasons.append("The model returned an empty draft.")
-    
-    # Temporary conservative checks for unsupported timing and delivery claims.
-    draft_lower = draft.lower()
-
-    if "immediately" in draft_lower:
-        passed = False
-        reasons.append(
-            "Draft mentions immediate action; staff must verify this timing."
-        )
-
-    if "confirmation email" in draft_lower:
-        passed = False
-        reasons.append(
-            "Draft mentions a confirmation email; the supplied policy "
-            "does not specify this delivery channel."
-        )
-
-    # Preserve the rule decision even when the draft needs review.
-    status = DECISION_TO_STATUS[result.decision]
-    if not passed:
-        status = "needs_review"
-
-        response = DraftResponse(
-        intent=intent,
-        order_id=payload.order_id,
+    response = DraftResponse(
+        intent=result["intent"],
+        order_id=result["order_id"],
         order_found=order is not None,
-        decision=result.decision,
-        status=status,
-        policy_id=result.policy_id,
-        policy_text=result.policy_text,
-        reason=result.reason,
-        draft=draft,
-        checks_passed=passed,
-        check_reasons=reasons,
+        decision=result["decision"],
+        status=result["status"],
+        policy_id=result["policy_id"],
+        policy_text=result["policy_text"],
+        reason=result["reason"],
+        draft=result["draft"] or "",
+        checks_passed=bool(result["check_passed"]),
+        check_reasons=result["check_reasons"],
     )
-        saved = save_draft(
+    saved = save_draft(
         customer_message=payload.message,
         response=response.model_dump(),
         order_snapshot=order_for_prompt,
-        model_id=model.model_id,
-        model_revision=model.revision,
+        model_id=getattr(model, "model_id", type(model).__name__),
+        model_revision=getattr(model, "revision", None),
     )
 
     return SavedDraftResponse(**saved)
