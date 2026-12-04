@@ -156,6 +156,18 @@ def get_draft(draft_id: str) -> dict | None:
 
     return json.loads(row["record_json"]) if row else None
 
+
+def update_draft(draft_id: str, record: dict) -> dict | None:
+    """Replace one saved draft record and return it, or None if missing."""
+    with connect_db() as connection:
+        cursor = connection.execute(
+            "UPDATE drafts SET record_json = ? WHERE draft_id = ?",
+            (json.dumps(record, ensure_ascii=False), draft_id),
+        )
+        if cursor.rowcount == 0:
+            return None
+    return record
+
 if __name__ == "__main__":
     from store.rules import check_request
 

@@ -1,11 +1,13 @@
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
+from datetime import datetime, timezone
 
 from app.intent_prompt import APP_LABELS
 
-from app.database import get_order, list_orders, save_draft, get_draft
+from app.database import get_order, list_orders, save_draft, get_draft, update_draft
 from store.pipeline import run_pipeline
 from store.rules import load_policies
+from store.checks import check_draft
 
 router = APIRouter(tags=["Customer Support"])
 
@@ -131,6 +133,28 @@ class SavedDraftResponse(DraftResponse):
     approved_at: str | None
     approved_by: str | None
 
+
+class ApproveRequest(BaseModel):
+    draft_id: str = Field(min_length=1, max_length=100)
+    edited_text: str | None = Field(default=None, max_length=5000)
+    approved_by: str = Field(default="staff", min_length=1, max_length=100)
+
+    @field_validator("draft_id", "approved_by")
+    @classmethod
+    def normalize_required_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Value must not be blank.")
+        return value
+
+    @field_validator("edited_text")
+    @classmethod
+    def normalize_edited_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
+
 @router.post("/draft_reply", response_model=SavedDraftResponse)
 def draft_reply(payload: DraftRequest, request: Request):
     """Generate and check a draft without sending it or changing an order."""
@@ -188,3 +212,41 @@ def get_draft_details(draft_id: str):
         )
 
     return SavedDraftResponse(**record)
+
+
+@router.post("/approve", response_model=SavedDraftResponse)
+def approve_draft(payload: ApproveRequest):
+    """Approve a draft after checking the original or edited text."""
+    record = get_draft(payload.draft_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Draft not found.")
+
+    draft_text = payload.edited_text or record["draft"]
+    if payload.edited_text is None and record["status"] == "needs_review":
+        raise HTTPException(
+            status_code=409,
+            detail="This draft needs review; provide edited_text before approval.",
+        )
+
+    passed, reasons = check_draft(
+        draft_text,
+        record["decision"],
+        record["policy_id"],
+    )
+    if not passed:
+        raise HTTPException(
+            status_code=422,
+            detail={"message": "Draft failed the commitment check.", "reasons": reasons},
+        )
+
+    now = datetime.now(timezone.utc).isoformat()
+    record["draft"] = draft_text
+    record["approved_at"] = now
+    record["approved_by"] = payload.approved_by
+    record["updated_at"] = now
+    record["version"] += 1
+    record["status"] = "approved"
+    record["checks_passed"] = True
+    record["check_reasons"] = []
+    updated = update_draft(payload.draft_id, record)
+    return SavedDraftResponse(**updated)
