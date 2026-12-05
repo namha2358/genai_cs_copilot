@@ -1,4 +1,6 @@
 # main.py
+import os
+
 from fastapi import FastAPI, HTTPException, UploadFile, File   # HTTPException = proper error codes; UploadFile/File = image uploads
 from fastapi.responses import Response                         # returns raw bytes (the PNG) instead of JSON
 from pydantic import BaseModel                                 # for validating request bodies
@@ -12,13 +14,16 @@ from app.support_api import router as support_router
 from contextlib import asynccontextmanager
 from app.database import seed_orders
 from app.intent_model import load_model
+from eval.fake_model import FakeModel
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Prepare the database and load the model once per server process."""
     seed_orders()
-    app.state.intent_model = load_model()
+    use_fake_model = os.getenv("USE_FAKE_MODEL", "").lower() in {"1", "true", "yes", "on"}
+    app.state.model_mode = "fake" if use_fake_model else "real"
+    app.state.intent_model = FakeModel() if use_fake_model else load_model()
     try:
         yield
     finally:

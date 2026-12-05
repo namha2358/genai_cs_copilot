@@ -34,7 +34,7 @@ def get_health(request: Request):
 
     return HealthResponse(
         status="ok",
-        model_mode="real" if model is not None else "not_configured",
+        model_mode=getattr(request.app.state, "model_mode", "real" if model is not None else "not_configured"),
         model_loaded=model is not None,
         store_data_loaded=bool(list_orders()),
     )
