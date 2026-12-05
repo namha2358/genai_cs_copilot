@@ -6,7 +6,8 @@ This repo extends the course API built since Assignment 1 (sps_genai). The earli
 
 ## Status
 
-Project setup. Project endpoints are being built; see the team plan and decisions log.
+Core project pipeline is implemented. The API classifies messages, applies store rules,
+generates and checks drafts, persists them in SQLite, and records staff approval.
 
 ## Folder layout
 
@@ -24,14 +25,32 @@ Project setup. Project endpoints are being built; see the team plan and decision
 - Any change to the kickoff agreements (labels, response fields, order fields, interfaces) goes in the decisions log first.
 - Pull the latest `main` before each work session.
 
-Note for Member B: the Dockerfile currently copies only `app/`, `helper_lib/` and `main.py`. Add `store/` when the project endpoints use it.
-
 ## Run with Docker
 
     docker build -t cs-copilot .
-    docker run --rm -p 8000:80 cs-copilot
+    docker run --rm -p 8000:80 -v cs-copilot-data:/code/data cs-copilot
 
 Docs: http://127.0.0.1:8000/docs
+
+The volume keeps SQLite draft records when the container is stopped and restarted. The
+real fine-tuned model is selected by the pinned settings in the Dockerfile.
+
+## Customer support endpoints
+
+- `GET /health`: reports model and store loading state.
+- `GET /orders`: lists simulated orders for staff selection.
+- `GET /orders/{order_id}`: returns one order or a clear 404.
+- `POST /classify_intent`: classifies a customer message without making a policy decision.
+- `POST /draft_reply`: classifies, applies rules, generates and checks a draft, then saves it.
+- `GET /drafts/{draft_id}`: retrieves a saved draft without generating a new one.
+- `POST /approve`: approves a passing draft, or accepts edited text and rechecks it first.
+
+Approval only records staff approval. The service never sends messages, issues refunds, or
+changes an order.
+
+## Local development
+
+    uv run --locked uvicorn main:app --host 127.0.0.1 --port 8010
 
 ## Earlier course endpoints (kept)
 
