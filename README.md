@@ -35,6 +35,13 @@ Docs: http://127.0.0.1:8000/docs
 The volume keeps SQLite draft records when the container is stopped and restarted. The
 real fine-tuned model is selected by the pinned settings in the Dockerfile.
 
+For fast local smoke tests without loading the real model, use the fake model:
+
+    docker run --rm -p 8000:80 -e USE_FAKE_MODEL=1 -v cs-copilot-data:/code/data cs-copilot
+
+The real model needs about 8 GB of host memory. The image downloads the pinned model
+during `docker build`, so normal startup does not need Hugging Face network access.
+
 ## Customer support endpoints
 
 - `GET /health`: reports model and store loading state.
@@ -44,6 +51,24 @@ real fine-tuned model is selected by the pinned settings in the Dockerfile.
 - `POST /draft_reply`: classifies, applies rules, generates and checks a draft, then saves it.
 - `GET /drafts/{draft_id}`: retrieves a saved draft without generating a new one.
 - `POST /approve`: approves a passing draft, or accepts edited text and rechecks it first.
+
+Example requests:
+
+    curl http://127.0.0.1:8000/health
+    curl -X POST http://127.0.0.1:8000/classify_intent \
+      -H 'Content-Type: application/json' \
+      -d '{"message":"I want to cancel my order"}'
+    curl -X POST http://127.0.0.1:8000/draft_reply \
+      -H 'Content-Type: application/json' \
+      -d '{"message":"I want to cancel my order", "order_id":"ORD-1001"}'
+    curl http://127.0.0.1:8000/drafts/{draft_id}
+    curl -X POST http://127.0.0.1:8000/approve \
+      -H 'Content-Type: application/json' \
+      -d '{"draft_id":"{draft_id}", "approved_by":"Staff"}'
+
+On the tested MacBook Air, the fake model starts quickly and the real model takes
+about 1.3 seconds to load. Measure endpoint latency with the server logs for the
+specific machine and model mode being used.
 
 Approval only records staff approval. The service never sends messages, issues refunds, or
 changes an order.

@@ -13,9 +13,15 @@ WORKDIR /code
 COPY pyproject.toml uv.lock /code/
 RUN uv sync --frozen
 
+# Download the pinned fine-tuned weights while building the image so runtime
+# does not require Hugging Face network access.
+RUN uv run python -c "from huggingface_hub import snapshot_download; snapshot_download(repo_id='lt3025/qwen2.5-1.5b-instruct-bitext-intent', revision='4b6e1b593a4e19cd37300386dba3b275a9ce43c1')"
+ENV HF_HUB_OFFLINE=1
+
 COPY ./app /code/app
 COPY ./helper_lib /code/helper_lib
 COPY ./store /code/store
+COPY ./eval /code/eval
 COPY main.py /code/
 
 # Reproducible real-model settings used by the final pipeline.
