@@ -39,8 +39,7 @@ For fast local smoke tests without loading the real model, use the fake model:
 
     docker run --rm -p 8000:80 -e USE_FAKE_MODEL=1 -v cs-copilot-data:/code/data cs-copilot
 
-The real model needs about 8 GB of host memory. The image downloads the pinned model
-during `docker build`, so normal startup does not need Hugging Face network access.
+Give Docker Desktop at least 8 GB of memory (Settings, Resources) for the real model. The image downloads the pinned model during `docker build`, so normal startup does not need Hugging Face network access.
 
 ## Customer support endpoints
 
@@ -66,9 +65,7 @@ Example requests:
       -H 'Content-Type: application/json' \
       -d '{"draft_id":"{draft_id}", "approved_by":"Staff"}'
 
-On the tested MacBook Air, the fake model starts quickly and the real model takes
-about 1.3 seconds to load. Measure endpoint latency with the server logs for the
-specific machine and model mode being used.
+Measured in Docker on an Apple M4 MacBook Air (10 CPUs, 12 GB given to Docker) with the real model in bfloat16: the model loads in about 1 second at startup, /classify_intent takes 7 to 10 seconds, /draft_reply takes about 60 seconds, and /approve is instant. The container uses about 5 GB of memory. The first build takes about 14 minutes, mostly while Docker unpacks the 8.15 GB image. Docker runs the model more slowly than a native Python install on the same Mac (about 24 seconds per draft). In fake mode, every endpoint responds in under 0.1 seconds and the container uses about 1 GB. Use the fake model for quick checks.
 
 Approval only records staff approval. The service never sends messages, issues refunds, or
 changes an order.
@@ -76,6 +73,13 @@ changes an order.
 ## Local development
 
     uv run --locked uvicorn main:app --host 127.0.0.1 --port 8010
+
+## Run the tests (no model needed)
+
+    uv run python -m unittest eval.test_rules eval.test_pipeline -v
+    uv run python -m eval.scenario_tests --model fake --name fake_check
+
+The first command runs 29 unit tests for the rules, prompt, checks and pipeline. The second runs all 48 hand-made test messages through the full pipeline with the fake model and writes results to `eval/results/`. Final results for the base and fine-tuned models are in `eval/results/scenario_base_summary.json` and `eval/results/scenario_finetuned_summary.json`.
 
 ## Earlier course endpoints (kept)
 
