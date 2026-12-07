@@ -19,7 +19,7 @@
 # **Kept from the course notebook:** the training loop (`train_causal_lm`, unchanged), loss on the
 # answer only (prompt tokens get label -100), LoRA rank 16, alpha 32, dropout 0.05, all linear layers,
 # learning rate 2e-4, batch 4 x gradient accumulation 2, 1 epoch, linear schedule with 5% warm-up,
-# gradient checkpointing, automatic float16 on a T4 / bfloat16 on newer GPUs.
+# gradient checkpointing, automatic half precision (bfloat16 on the T4, as in our run; see below).
 #
 # **Changed for this project:**
 # - Task: SQuAD question answering -> intent identification. Each example is the instruction
@@ -85,7 +85,8 @@ device = (
     if torch.cuda.is_available()
     else torch.device("mps") if torch.backends.mps.is_available() else torch.device("cpu")
 )
-# Half precision on GPU: bfloat16 on recent GPUs (Ampere or newer), float16 on older ones such as the T4.
+# Half precision on GPU: bfloat16 whenever torch reports support. torch 2.14 reports it on the T4 (emulated),
+# so our T4 run used bfloat16; float16 with GradScaler is only the fallback for GPUs without it.
 if device.type == "cuda":
     dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
 else:
