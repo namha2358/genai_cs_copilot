@@ -95,7 +95,7 @@ Short notes for the report section. Numbers come from `training/results/*.csv`.
   - loss on the answer only (prompt labels = -100), right-padding collate
   - r=16, alpha=32, dropout 0.05, all-linear
   - lr 2e-4, batch 4 × grad-accum 2, 1 epoch, 5% linear warm-up
-  - gradient checkpointing; float16 on a T4 with GradScaler
+  - gradient checkpointing; bfloat16 on the T4 (no GradScaler needed; see section 10)
 - Changed:
   - Qwen2.5-1.5B-**Instruct** with its chat template.
   - The answer is the label followed by `<|im_end|>`, Qwen-Instruct's EOS token, so the model learns to stop.
