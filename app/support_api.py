@@ -61,6 +61,11 @@ def get_order_details(order_id: str) -> dict:
 
 class IntentRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
+    model_config = {
+        "json_schema_extra": {
+            "examples": [{"message": "I want to cancel my order"}]
+        }
+    }
 
     @field_validator("message")
     @classmethod
@@ -92,17 +97,16 @@ def classify_intent(payload: IntentRequest, request: Request):
 
     return IntentResponse(intent=label)
 
-DECISION_TO_STATUS = {
-    "eligible": "pending_approval",
-    "ineligible": "pending_approval",
-    "info": "pending_approval",
-    "needs_clarification": "needs_clarification",
-    "needs_review": "needs_review",
-}
-
-
 class DraftRequest(IntentRequest):
     order_id: str | None = Field(default=None, max_length=100)
+    model_config = {
+        "json_schema_extra": {
+            "examples": [{
+                "message": "Hi, I'd like to cancel my order please. I ordered the cotton T-shirt and socks by mistake.",
+                "order_id": "ORD-1001",
+            }]
+        }
+    }
 
     @field_validator("order_id")
     @classmethod
@@ -138,6 +142,11 @@ class ApproveRequest(BaseModel):
     draft_id: str = Field(min_length=1, max_length=100)
     edited_text: str | None = Field(default=None, max_length=5000)
     approved_by: str = Field(default="staff", min_length=1, max_length=100)
+    model_config = {
+        "json_schema_extra": {
+            "examples": [{"draft_id": "paste-the-draft-id-from-draft_reply"}]
+        }
+    }
 
     @field_validator("draft_id", "approved_by")
     @classmethod
