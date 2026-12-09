@@ -9,7 +9,7 @@ This repo extends the course API built since Assignment 1 (sps_genai). The earli
     docker build -t cs-copilot .
     docker run --rm -p 8000:80 -v cs-copilot-data:/code/data cs-copilot
 
-Open http://127.0.0.1:8000/docs, wait for "Application startup complete" in the terminal, then use POST /draft_reply with the scenarios below. Give Docker Desktop at least 8 GB of memory. A draft takes about a minute with the real model; for a quick check, add `-e USE_FAKE_MODEL=1` to the run command.
+Open http://127.0.0.1:8000/docs, wait for "Application startup complete" in the terminal, then use POST /draft_reply with the scenarios below. Give Docker Desktop at least 8 GB of memory (Settings, Resources) for the real model. The real model needs a computer with more than 8 GB of total memory. On an 8 GB machine, Docker cannot get enough memory and the model may be too slow to use, so run in fake mode instead (`-e USE_FAKE_MODEL=1`).
 
 ## Scenarios to try
 
@@ -52,7 +52,8 @@ For fast local smoke tests without loading the real model, use the fake model:
 
     docker run --rm -p 8000:80 -e USE_FAKE_MODEL=1 -v cs-copilot-data:/code/data cs-copilot
 
-Give Docker Desktop at least 8 GB of memory (Settings, Resources) for the real model. The image downloads the pinned model during `docker build`, so normal startup does not need Hugging Face network access.
+Give Docker Desktop at least 8 GB of memory (Settings, Resources) for the real model. On a computer with only 8 GB of total memory, use fake mode instead (see Quick start). The image downloads the pinned model during docker build, so normal startup does not need Hugging Face network access.
+
 
 ## Customer support endpoints
 
